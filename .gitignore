@@ -1,0 +1,3 @@
+# Generated SSH key pair - never commit private keys
+keys/
+.env

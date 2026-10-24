@@ -1,0 +1,77 @@
+# 1 master + 3 nodes on a private bridge network with fixed IPs and FQDNs.
+# Each container also gets outbound internet access through Docker's NAT,
+# and its SSH port is published on the host for access from the LAN.
+
+# Fixed project name so the lab is the same project whatever folder it lives in
+name: rhel-lab
+
+x-rhel-node: &rhel-node
+  build:
+    context: .
+    args:
+      BASE_IMAGE: ${BASE_IMAGE:-registry.access.redhat.com/ubi9/ubi:latest}
+  image: rhel-lab:latest
+  domainname: example.com
+  restart: unless-stopped
+  volumes:
+    - ./keys:/keys:ro
+  # Static /etc/hosts entries (Docker's embedded DNS resolves these names too)
+  extra_hosts:
+    - "master.example.com:172.30.0.10"
+    - "node1.example.com:172.30.0.11"
+    - "node2.example.com:172.30.0.12"
+    - "node3.example.com:172.30.0.13"
+
+services:
+  master:
+    <<: *rhel-node
+    container_name: master
+    hostname: master
+    ports:
+      - "${MASTER_SSH_PORT:-2220}:22"
+    networks:
+      rhnet:
+        ipv4_address: 172.30.0.10
+        aliases: [master.example.com]
+
+  node1:
+    <<: *rhel-node
+    container_name: node1
+    hostname: node1
+    ports:
+      - "${NODE1_SSH_PORT:-2221}:22"
+    networks:
+      rhnet:
+        ipv4_address: 172.30.0.11
+        aliases: [node1.example.com]
+
+  node2:
+    <<: *rhel-node
+    container_name: node2
+    hostname: node2
+    ports:
+      - "${NODE2_SSH_PORT:-2222}:22"
+    networks:
+      rhnet:
+        ipv4_address: 172.30.0.12
+        aliases: [node2.example.com]
+
+  node3:
+    <<: *rhel-node
+    container_name: node3
+    hostname: node3
+    ports:
+      - "${NODE3_SSH_PORT:-2223}:22"
+    networks:
+      rhnet:
+        ipv4_address: 172.30.0.13
+        aliases: [node3.example.com]
+
+networks:
+  rhnet:
+    name: rhnet
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+          gateway: 172.30.0.1
