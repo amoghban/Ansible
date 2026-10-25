@@ -1,0 +1,41 @@
+# Lesson 2: packages, users, files - and idempotency
+#   ansible-playbook playbooks/02-users-and-files.yml
+# Run it twice: the second run should report changed=0.
+- name: Basic system configuration
+  hosts: nodes
+  vars:
+    lab_user: devops
+    lab_packages:
+      - tar
+      - findutils
+
+  tasks:
+    - name: Install packages
+      ansible.builtin.dnf:
+        name: "{{ lab_packages }}"
+        state: present
+
+    - name: Create a group
+      ansible.builtin.group:
+        name: "{{ lab_user }}"
+
+    - name: Create a user
+      ansible.builtin.user:
+        name: "{{ lab_user }}"
+        group: "{{ lab_user }}"
+        shell: /bin/bash
+
+    - name: Write a message of the day
+      ansible.builtin.copy:
+        dest: /etc/motd
+        content: |
+          Welcome to {{ inventory_hostname }}
+          Managed by Ansible - manual changes will be overwritten.
+        mode: "0644"
+
+    - name: Ensure a directory exists
+      ansible.builtin.file:
+        path: /opt/lab
+        state: directory
+        owner: "{{ lab_user }}"
+        mode: "0755"

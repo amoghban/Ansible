@@ -2,7 +2,8 @@
 
 Four Red Hat Enterprise Linux 9 containers that can reach each other by
 fully-qualified hostname, reach the internet, and are reachable over SSH from
-your local network.
+your local network. The master is an **Ansible control node** and the three
+nodes are managed hosts, ready for learning Ansible.
 
 | Container | Hostname (FQDN)      | Internal IP   | SSH from host / LAN |
 |-----------|----------------------|---------------|---------------------|
@@ -27,11 +28,12 @@ your local network.
 
 | File                 | Purpose                                                        |
 |----------------------|----------------------------------------------------------------|
-| `Dockerfile`         | RHEL 9 (UBI) image with networking tools and OpenSSH           |
+| `Dockerfile`         | RHEL 9 (UBI) images: `node` target (SSH + Python) and `master` target (+ Ansible) |
+| `ansible/`           | Ansible workspace, mounted at `/root/ansible` on master        |
 | `entrypoint.sh`      | Installs the shared SSH key and runs `sshd` in the foreground  |
 | `docker-compose.yml` | Defines the 4 containers, hostnames, fixed IPs, network, ports |
 | `setup.sh`           | One-shot: checks Docker, makes SSH keys, builds, starts, verifies |
-| `verify.sh`          | Ping + SSH between every pair, plus internet checks            |
+| `verify.sh`          | Ping + SSH between every pair, internet, and Ansible checks    |
 | `teardown.sh`        | Stops and removes everything                                   |
 
 ## Prerequisites
@@ -121,6 +123,63 @@ SSH from your Docker host:
 ssh -i keys/id_ed25519 -p 2220 root@localhost   # master
 ssh -i keys/id_ed25519 -p 2221 root@localhost   # node1
 ```
+
+## Learning Ansible
+
+The master has the latest Ansible (installed with pip under Python 3.12 in
+`/opt/ansible`) plus `ansible-lint`. The nodes only need SSH and Python, which
+is all Ansible requires on a managed host.
+
+### Workspace layout
+
+```
+ansible/
+├── ansible.cfg                 # inventory path, root user, no host-key prompts
+├── inventory.ini               # groups: control, web (node1-2), db (node3), nodes
+└── playbooks/
+    ├── 01-ping.yml             # lesson 1: connectivity and facts
+    ├── 02-users-and-files.yml  # lesson 2: packages, users, files, idempotency
+    ├── 03-web-server.yml       # lesson 3: templates, handlers, uri checks
+    └── templates/
+        └── index.html.j2
+```
+
+The `ansible/` folder is mounted into master at `/root/ansible`. Edit
+playbooks on your Mac with any editor; the changes appear inside the
+container immediately, and you can commit them to git.
+
+### Get started
+
+```bash
+docker exec -it master bash      # opens in /root/ansible
+```
+
+Ad-hoc commands:
+
+```bash
+ansible all --list-hosts                 # what's in the inventory
+ansible nodes -m ping                    # connectivity
+ansible web -a 'uptime'                  # run a command on a group
+ansible db -m setup -a 'filter=ansible_distribution*'   # facts
+ansible nodes -m dnf -a 'name=tree state=present'       # install a package
+```
+
+Playbooks:
+
+```bash
+ansible-playbook playbooks/01-ping.yml
+ansible-playbook playbooks/02-users-and-files.yml       # run twice: changed=0 the 2nd time
+ansible-playbook playbooks/03-web-server.yml
+ansible-playbook playbooks/02-users-and-files.yml --check --diff   # dry run
+ansible-lint playbooks/
+```
+
+### Containers vs real servers
+
+These containers have no systemd, so `ansible.builtin.service` /
+`systemd` modules cannot start services. Lesson 3 starts Apache directly
+instead. Everything else (packages, users, files, templates, handlers,
+facts, roles, variables, loops, conditionals) works as on a real RHEL server.
 
 ## Networking explained
 

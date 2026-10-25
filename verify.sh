@@ -29,4 +29,8 @@ for src in "${HOSTS[@]}"; do
     check "internet DNS + HTTPS (redhat.com)" docker exec "$src" curl -sSfI --max-time 10 https://www.redhat.com
 done
 
+echo "Ansible on master:"
+check "ansible installed" docker exec master ansible --version
+check "ansible all -m ping" docker exec master ansible all -m ping
+
 if [ $fail -eq 0 ]; then echo "All checks passed."; else echo "Some checks failed."; exit 1; fi

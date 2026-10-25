@@ -1,0 +1,16 @@
+# Lesson 1: connectivity and facts
+#   ansible-playbook playbooks/01-ping.yml
+- name: Check every node is reachable
+  hosts: nodes
+  gather_facts: true
+
+  tasks:
+    - name: Ping over SSH
+      ansible.builtin.ping:
+
+    - name: Show what Ansible learned about each host
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }} runs {{ ansible_facts['distribution'] }}
+          {{ ansible_facts['distribution_version'] }} at {{ ansible_facts['default_ipv4']['address'] }}
+          (group var lab_environment={{ lab_environment }})

@@ -6,8 +6,9 @@
 name: rhel-lab
 
 x-rhel-node: &rhel-node
-  build:
+  build: &rhel-build
     context: .
+    target: node
     args:
       BASE_IMAGE: ${BASE_IMAGE:-registry.access.redhat.com/ubi9/ubi:latest}
   image: rhel-lab:latest
@@ -25,6 +26,15 @@ x-rhel-node: &rhel-node
 services:
   master:
     <<: *rhel-node
+    # Ansible control node: same base plus Ansible, with ./ansible mounted
+    # so playbooks edited on the host are live inside the container
+    build:
+      <<: *rhel-build
+      target: master
+    image: rhel-lab-master:latest
+    volumes:
+      - ./keys:/keys:ro
+      - ./ansible:/root/ansible
     container_name: master
     hostname: master
     ports:
